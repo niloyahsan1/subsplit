@@ -12,7 +12,7 @@ import {
   saveState,
 } from './utils/storage';
 import { ConfirmDialog } from './components/ConfirmDialog';
-import { DashboardKpis, UpcomingRenewalsPanel } from './components/DashboardSummary';
+import { DashboardKpis } from './components/DashboardSummary';
 import { Header } from './components/Header';
 import { HistoryView } from './components/HistoryView';
 import { ReadOnlyShareView } from './components/ReadOnlyShareView';
@@ -29,7 +29,6 @@ export function App() {
     typeof window !== 'undefined' ? decodeShareHash(window.location.hash) : null
   );
   const [activeTab, setActiveTab] = useState<ViewTab>('subscriptions');
-  const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
   const [subModalOpen, setSubModalOpen] = useState(false);
   const [editingSub, setEditingSub] = useState<Subscription | null>(null);
@@ -242,18 +241,6 @@ export function App() {
     executeRollover(sub);
   }
 
-  function handleScrollToSubscription(id: string) {
-    setActiveTab('subscriptions');
-    window.setTimeout(() => {
-      const el = document.getElementById(`sub-card-${id}`);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        setHighlightedId(id);
-        window.setTimeout(() => setHighlightedId(null), 2400);
-      }
-    }, 60);
-  }
-
   function handleDeleteArchive(subId: string, archiveId: string) {
     setConfirmState({
       title: 'Delete archived cycle?',
@@ -342,98 +329,85 @@ export function App() {
       <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-4">
         <DashboardKpis stats={stats} />
 
-        {/* Side-by-side main workspace */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          {/* Primary area: Tabs & subscription grid */}
-          <div className="xl:col-span-9 space-y-3.5 order-2 xl:order-1 min-w-0">
-            <div className="inline-flex rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1">
+        {/* Tabs */}
+        <div className="inline-flex rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1">
+          <button
+            type="button"
+            onClick={() => setActiveTab('subscriptions')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              activeTab === 'subscriptions'
+                ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950'
+                : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+            }`}
+          >
+            <LayoutGrid className="h-3.5 w-3.5" />
+            Subscriptions ({state.subscriptions.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('history')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              activeTab === 'history'
+                ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950'
+                : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+            }`}
+          >
+            <History className="h-3.5 w-3.5" />
+            History ({totalHistoryCount})
+          </button>
+        </div>
+
+        {/* Full-width 3-column grid */}
+        {activeTab === 'subscriptions' ? (
+          state.subscriptions.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800 p-12 text-center">
+              <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                No subscriptions tracked yet
+              </h3>
+              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                Add your first shared plan (YouTube, ChatGPT, Spotify, domain, etc.) to start splitting costs cleanly.
+              </p>
               <button
                 type="button"
-                onClick={() => setActiveTab('subscriptions')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                  activeTab === 'subscriptions'
-                    ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950'
-                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
-                }`}
+                onClick={() => {
+                  setEditingSub(null);
+                  setSubModalOpen(true);
+                }}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-semibold text-white transition-colors"
               >
-                <LayoutGrid className="h-3.5 w-3.5" />
-                Subscriptions ({state.subscriptions.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('history')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                  activeTab === 'history'
-                    ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950'
-                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
-                }`}
-              >
-                <History className="h-3.5 w-3.5" />
-                History ({totalHistoryCount})
+                <Plus className="h-3.5 w-3.5" />
+                Add Subscription
               </button>
             </div>
-
-            {activeTab === 'subscriptions' ? (
-              state.subscriptions.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800 p-12 text-center">
-                  <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                    No subscriptions tracked yet
-                  </h3>
-                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                    Add your first shared plan (YouTube, ChatGPT, Spotify, domain, etc.) to start splitting costs cleanly.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingSub(null);
-                      setSubModalOpen(true);
-                    }}
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-semibold text-white transition-colors"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Add Subscription
-                  </button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
-                  {stats.timeline.map(({ subscription, summary }) => (
-                    <SubscriptionCard
-                      key={subscription.id}
-                      subscription={subscription}
-                      summary={summary}
-                      settings={state.settings}
-                      highlighted={highlightedId === subscription.id}
-                      onTogglePaid={handleTogglePaid}
-                      onSetPaymentMethod={handleSetPaymentMethod}
-                      onTogglePause={handleTogglePause}
-                      onEdit={(sub) => {
-                        setEditingSub(sub);
-                        setSubModalOpen(true);
-                      }}
-                      onDelete={handleDeleteSubscription}
-                      onRollover={handleRollover}
-                      onCopyText={(text, label) => copyToClipboard(text, label)}
-                    />
-                  ))}
-                </div>
-              )
-            ) : (
-              <HistoryView
-                subscriptions={state.subscriptions}
-                onDeleteArchive={handleDeleteArchive}
-                onClearAllHistory={handleClearAllHistory}
-              />
-            )}
-          </div>
-
-          {/* Right sticky sidebar: Upcoming Renewals */}
-          <div className="xl:col-span-3 xl:sticky xl:top-[72px] order-1 xl:order-2 min-w-0">
-            <UpcomingRenewalsPanel
-              stats={stats}
-              onSelectSubscription={handleScrollToSubscription}
-            />
-          </div>
-        </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
+              {stats.timeline.map(({ subscription, summary }) => (
+                <SubscriptionCard
+                  key={subscription.id}
+                  subscription={subscription}
+                  summary={summary}
+                  settings={state.settings}
+                  onTogglePaid={handleTogglePaid}
+                  onSetPaymentMethod={handleSetPaymentMethod}
+                  onTogglePause={handleTogglePause}
+                  onEdit={(sub) => {
+                    setEditingSub(sub);
+                    setSubModalOpen(true);
+                  }}
+                  onDelete={handleDeleteSubscription}
+                  onRollover={handleRollover}
+                  onCopyText={(text, label) => copyToClipboard(text, label)}
+                />
+              ))}
+            </div>
+          )
+        ) : (
+          <HistoryView
+            subscriptions={state.subscriptions}
+            onDeleteArchive={handleDeleteArchive}
+            onClearAllHistory={handleClearAllHistory}
+          />
+        )}
       </main>
 
       <footer className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8 py-5 text-center text-[11px] text-zinc-400 dark:text-zinc-500">

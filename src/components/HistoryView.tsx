@@ -131,7 +131,7 @@ export function HistoryView({
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
         {entries.map(({ sub, archive }) => (
           <div
             key={archive.id}

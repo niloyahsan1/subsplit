@@ -68,13 +68,12 @@ export function DashboardKpis({ stats }: DashboardKpisProps) {
 
       {/* Pending This Cycle */}
       <div
-        className={`rounded-2xl border p-3.5 ${
-          stats.pendingThisCycle === 0
-            ? 'border-emerald-500/25 bg-emerald-500/[0.04] dark:bg-emerald-500/[0.05]'
-            : stats.overdueCount > 0
-              ? 'border-rose-500/25 bg-rose-500/[0.04] dark:bg-rose-500/[0.05]'
-              : 'border-amber-500/25 bg-amber-500/[0.04] dark:bg-amber-500/[0.05]'
-        }`}
+        className={`rounded-2xl border p-3.5 ${stats.pendingThisCycle === 0
+          ? 'border-emerald-500/25 bg-emerald-500/[0.04] dark:bg-emerald-500/[0.05]'
+          : stats.overdueCount > 0
+            ? 'border-rose-500/25 bg-rose-500/[0.04] dark:bg-rose-500/[0.05]'
+            : 'border-amber-500/25 bg-amber-500/[0.04] dark:bg-amber-500/[0.05]'
+          }`}
       >
         <div className="flex items-center justify-between">
           <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
@@ -122,13 +121,12 @@ export function DashboardKpis({ stats }: DashboardKpisProps) {
                 {nextRenewal.subscription.name}
               </span>
               <span
-                className={`shrink-0 text-xs font-medium tabular-nums ${
-                  nextRenewal.summary.daysLeft < 0
-                    ? 'text-rose-500'
-                    : nextRenewal.summary.daysLeft <= 5
-                      ? 'text-amber-500'
-                      : 'text-emerald-500'
-                }`}
+                className={`shrink-0 text-xs font-medium tabular-nums ${nextRenewal.summary.daysLeft < 0
+                  ? 'text-rose-500'
+                  : nextRenewal.summary.daysLeft <= 5
+                    ? 'text-amber-500'
+                    : 'text-emerald-500'
+                  }`}
               >
                 {nextRenewal.summary.daysLeft < 0
                   ? `${Math.abs(nextRenewal.summary.daysLeft)}d ago`

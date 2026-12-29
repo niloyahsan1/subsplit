@@ -9,7 +9,13 @@ import {
 } from '../reminders';
 import { generateSubscriptionIcs } from '../ics';
 import { createShareSnapshot, decodeShareHash, encodeSharePayload } from '../shareLink';
-import { archiveCurrentCycle, createSeedState, parseImportedJson } from '../storage';
+import {
+  HISTORY_START_DATE,
+  archiveCurrentCycle,
+  createSeedState,
+  parseImportedJson,
+  pruneHistoryBefore,
+} from '../storage';
 import type { Subscription } from '../../types';
 
 describe('dates', () => {
@@ -148,14 +154,58 @@ describe('reminders', () => {
 });
 
 describe('ics export', () => {
+  it('starts fresh from January 2027 with no older history', () => {
+    const state = createSeedState('2026-12-29');
+    for (const sub of state.subscriptions) {
+      expect(sub.history).toEqual([]);
+      expect(sub.nextBillingDate >= HISTORY_START_DATE).toBe(true);
+    }
+
+    const withOldAndNew = [
+      {
+        ...state.subscriptions[0],
+        history: [
+          {
+            id: 'old_2026',
+            cycleDate: '2026-12-31',
+            archivedAt: '2026-12-31T00:00:00.000Z',
+            currency: 'BDT' as const,
+            priceInCurrency: 2440,
+            usdRateUsed: 122,
+            totalBdt: 2440,
+            collectedBdt: 2440,
+            paidCount: 4,
+            totalActiveCount: 4,
+            members: [],
+          },
+          {
+            id: 'new_2027',
+            cycleDate: '2027-01-05',
+            archivedAt: '2027-01-05T00:00:00.000Z',
+            currency: 'BDT' as const,
+            priceInCurrency: 2440,
+            usdRateUsed: 122,
+            totalBdt: 2440,
+            collectedBdt: 2440,
+            paidCount: 4,
+            totalActiveCount: 4,
+            members: [],
+          },
+        ],
+      },
+    ];
+    const pruned = pruneHistoryBefore(withOldAndNew, HISTORY_START_DATE);
+    expect(pruned[0].history.map((h) => h.id)).toEqual(['new_2027']);
+  });
+
   it('creates RFC 5545 recurring reminder 2 days before billing date with CRLF', () => {
     const state = createSeedState('2026-12-29');
-    const sub = state.subscriptions[0]; // renews 2026-12-31
+    const sub = state.subscriptions[0]; // renews 2027-01-05
     const summary = calculateSubscriptionSummary(sub, 122, '2026-12-29');
     const ics = generateSubscriptionIcs(sub, summary);
 
     expect(ics).toContain('\r\n');
-    expect(ics).toContain('DTSTART;VALUE=DATE:20261229');
+    expect(ics).toContain('DTSTART;VALUE=DATE:20270103');
     expect(ics).toContain('RRULE:FREQ=MONTHLY');
     expect(ics).toContain('BEGIN:VALARM');
     expect(ics).toContain('END:VCALENDAR');

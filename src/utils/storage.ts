@@ -5,6 +5,17 @@ import { DEFAULT_TEMPLATES } from './reminders';
 
 export const STORAGE_KEY = 'subsplit_state_v1';
 export const THEME_KEY = 'subsplit_theme';
+export const HISTORY_START_DATE = '2027-01-01';
+
+export function pruneHistoryBefore(
+  subscriptions: Subscription[],
+  minDateIso: string = HISTORY_START_DATE
+): Subscription[] {
+  return subscriptions.map((sub) => ({
+    ...sub,
+    history: (sub.history ?? []).filter((entry) => entry.cycleDate >= minDateIso),
+  }));
+}
 
 export function makeId(prefix = 'id'): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -14,9 +25,10 @@ export function makeId(prefix = 'id'): string {
 }
 
 export function createSeedState(todayIso: string = getTodayIso()): AppState {
-  const chatGptDate = addDaysIso(todayIso, 2);
-  const youtubeDate = addDaysIso(todayIso, 9);
-  const geminiDate = addDaysIso(todayIso, 18);
+  const isBefore2027 = todayIso < HISTORY_START_DATE;
+  const chatGptDate = isBefore2027 ? '2027-01-05' : addDaysIso(todayIso, 2);
+  const youtubeDate = isBefore2027 ? '2027-01-12' : addDaysIso(todayIso, 9);
+  const geminiDate = isBefore2027 ? '2027-01-20' : addDaysIso(todayIso, 18);
 
   const dayOf = (iso: string) => parseIsoDate(iso).getDate();
 
@@ -53,7 +65,6 @@ export function createSeedState(todayIso: string = getTodayIso()): AppState {
           isAdmin: false,
           isPaused: false,
           paid: true,
-          paidAt: addDaysIso(todayIso, -2),
           paymentMethod: 'bKash',
         },
         {
@@ -73,26 +84,7 @@ export function createSeedState(todayIso: string = getTodayIso()): AppState {
           paid: false,
         },
       ],
-      history: [
-        {
-          id: 'hist_cgpt_1',
-          cycleDate: addDaysIso(chatGptDate, -30),
-          archivedAt: new Date(parseIsoDate(addDaysIso(chatGptDate, -29)).getTime()).toISOString(),
-          currency: 'USD',
-          priceInCurrency: 20,
-          usdRateUsed: 120,
-          totalBdt: 2400,
-          collectedBdt: 2430,
-          paidCount: 4,
-          totalActiveCount: 4,
-          members: [
-            { name: 'Me', isAdmin: true, isPaused: false, amountBdt: 600, paid: true },
-            { name: 'Nadia', isAdmin: false, isPaused: false, amountBdt: 610, paid: true, paidAt: addDaysIso(chatGptDate, -32), paymentMethod: 'bKash' },
-            { name: 'Karim', isAdmin: false, isPaused: false, amountBdt: 610, paid: true, paidAt: addDaysIso(chatGptDate, -31), paymentMethod: 'Nagad' },
-            { name: 'Farhan', isAdmin: false, isPaused: false, amountBdt: 610, paid: true, paidAt: addDaysIso(chatGptDate, -30), paymentMethod: 'bKash' },
-          ],
-        },
-      ],
+      history: [],
     },
     {
       id: 'sub_youtube',
@@ -126,7 +118,6 @@ export function createSeedState(todayIso: string = getTodayIso()): AppState {
           isAdmin: false,
           isPaused: false,
           paid: true,
-          paidAt: addDaysIso(todayIso, -1),
           paymentMethod: 'Nagad',
         },
         {
@@ -136,7 +127,6 @@ export function createSeedState(todayIso: string = getTodayIso()): AppState {
           isAdmin: false,
           isPaused: false,
           paid: true,
-          paidAt: todayIso,
           paymentMethod: 'bKash',
         },
         {
@@ -156,27 +146,7 @@ export function createSeedState(todayIso: string = getTodayIso()): AppState {
           paid: false,
         },
       ],
-      history: [
-        {
-          id: 'hist_yt_1',
-          cycleDate: addDaysIso(youtubeDate, -30),
-          archivedAt: new Date(parseIsoDate(addDaysIso(youtubeDate, -29)).getTime()).toISOString(),
-          currency: 'BDT',
-          priceInCurrency: 750,
-          usdRateUsed: 122,
-          totalBdt: 750,
-          collectedBdt: 762,
-          paidCount: 5,
-          totalActiveCount: 5,
-          members: [
-            { name: 'Me', isAdmin: true, isPaused: false, amountBdt: 150, paid: true },
-            { name: 'Sarah', isAdmin: false, isPaused: false, amountBdt: 155, paid: true, paidAt: addDaysIso(youtubeDate, -32), paymentMethod: 'Nagad' },
-            { name: 'Tanvir', isAdmin: false, isPaused: false, amountBdt: 155, paid: true, paidAt: addDaysIso(youtubeDate, -31), paymentMethod: 'bKash' },
-            { name: 'Rafi', isAdmin: false, isPaused: false, amountBdt: 155, paid: true, paidAt: addDaysIso(youtubeDate, -30), paymentMethod: 'Cash' },
-            { name: 'Maya', isAdmin: false, isPaused: false, amountBdt: 155, paid: true, paidAt: addDaysIso(youtubeDate, -30), paymentMethod: 'Nagad' },
-          ],
-        },
-      ],
+      history: [],
     },
     {
       id: 'sub_gemini',
@@ -212,7 +182,6 @@ export function createSeedState(todayIso: string = getTodayIso()): AppState {
           isPaused: false,
           customAmount: 600,
           paid: true,
-          paidAt: addDaysIso(todayIso, -3),
           paymentMethod: 'bKash',
         },
         {
@@ -223,7 +192,6 @@ export function createSeedState(todayIso: string = getTodayIso()): AppState {
           isPaused: false,
           customAmount: 600,
           paid: true,
-          paidAt: addDaysIso(todayIso, -1),
           paymentMethod: 'Bank',
         },
       ],
@@ -295,7 +263,7 @@ export function loadState(): AppState {
           ...(parsed.settings.customTemplates ?? {}),
         },
       },
-      subscriptions: parsed.subscriptions,
+      subscriptions: pruneHistoryBefore(parsed.subscriptions, HISTORY_START_DATE),
     };
   } catch {
     return createSeedState();

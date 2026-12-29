@@ -254,6 +254,45 @@ export function App() {
     }, 60);
   }
 
+  function handleDeleteArchive(subId: string, archiveId: string) {
+    setConfirmState({
+      title: 'Delete archived cycle?',
+      description: 'This will remove this archived payment record permanently.',
+      confirmLabel: 'Delete',
+      danger: true,
+      onConfirm: () => {
+        setState((prev) => ({
+          ...prev,
+          subscriptions: prev.subscriptions.map((s) =>
+            s.id === subId
+              ? { ...s, history: s.history.filter((h) => h.id !== archiveId) }
+              : s
+          ),
+        }));
+        setConfirmState(null);
+        notify('Deleted archived cycle', 'info');
+      },
+    });
+  }
+
+  function handleClearAllHistory() {
+    setConfirmState({
+      title: 'Clear all payment history?',
+      description:
+        'This removes all archived cycle records across every subscription while keeping your active subscriptions and members intact.',
+      confirmLabel: 'Clear History',
+      danger: true,
+      onConfirm: () => {
+        setState((prev) => ({
+          ...prev,
+          subscriptions: prev.subscriptions.map((s) => ({ ...s, history: [] })),
+        }));
+        setConfirmState(null);
+        notify('Cleared all archived history', 'info');
+      },
+    });
+  }
+
   function handleResetSampleData() {
     setConfirmState({
       title: 'Reset to sample data?',
@@ -379,7 +418,11 @@ export function App() {
                 </div>
               )
             ) : (
-              <HistoryView subscriptions={state.subscriptions} />
+              <HistoryView
+                subscriptions={state.subscriptions}
+                onDeleteArchive={handleDeleteArchive}
+                onClearAllHistory={handleClearAllHistory}
+              />
             )}
           </div>
 

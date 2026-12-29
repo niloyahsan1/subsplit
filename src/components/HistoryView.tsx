@@ -1,8 +1,17 @@
 import { useState } from 'react';
-import { CheckCircle2, ChevronDown, ChevronUp, Clock, History, PauseCircle, X } from 'lucide-react';
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  History,
+  PauseCircle,
+  Trash2,
+  X,
+} from 'lucide-react';
 import type { CycleArchive, Subscription } from '../types';
 import { formatDateWithYear, formatShortDate } from '../utils/dates';
-import { formatBdt, formatUsd } from '../utils/math';
+import { formatBdt } from '../utils/math';
 import { IconBadge } from './IconBadge';
 
 function ArchiveRow({ archive }: { archive: CycleArchive }) {
@@ -25,11 +34,7 @@ function ArchiveRow({ archive }: { archive: CycleArchive }) {
             </span>
           </div>
           <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
-            Total {formatBdt(archive.totalBdt)}
-            {archive.currency === 'USD'
-              ? ` (${formatUsd(archive.priceInCurrency)} @ ৳${archive.usdRateUsed})`
-              : ''}
-            {' • '}Collected {formatBdt(archive.collectedBdt)}
+            Total {formatBdt(archive.totalBdt)} • Collected {formatBdt(archive.collectedBdt)}
           </p>
         </div>
         {expanded ? (
@@ -84,9 +89,15 @@ function ArchiveRow({ archive }: { archive: CycleArchive }) {
 
 interface HistoryViewProps {
   subscriptions: Subscription[];
+  onDeleteArchive?: (subId: string, archiveId: string) => void;
+  onClearAllHistory?: () => void;
 }
 
-export function HistoryView({ subscriptions }: HistoryViewProps) {
+export function HistoryView({
+  subscriptions,
+  onDeleteArchive,
+  onClearAllHistory,
+}: HistoryViewProps) {
   const entries = subscriptions
     .flatMap((sub) => sub.history.map((archive) => ({ sub, archive })))
     .sort((a, b) => b.archive.cycleDate.localeCompare(a.archive.cycleDate));
@@ -99,28 +110,56 @@ export function HistoryView({ subscriptions }: HistoryViewProps) {
           No archived cycles yet
         </h3>
         <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto">
-          When a subscription renews, click <strong>Next Cycle</strong> to archive who paid (at that month&apos;s USD rate) and reset toggles cleanly.
+          Fresh start from January 2027. When a subscription renews, click <strong>Next Cycle</strong> to archive who paid and reset toggles cleanly.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start">
-      {entries.map(({ sub, archive }) => (
-        <div
-          key={archive.id}
-          className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-4 space-y-2.5"
-        >
-          <div className="flex items-center gap-2.5">
-            <IconBadge icon={sub.icon} color={sub.color} size="sm" />
-            <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-              {sub.name}
-            </span>
-          </div>
-          <ArchiveRow archive={archive} />
+    <div className="space-y-3">
+      {onClearAllHistory && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={onClearAllHistory}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/25 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Clear History
+          </button>
         </div>
-      ))}
+      )}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start">
+        {entries.map(({ sub, archive }) => (
+          <div
+            key={archive.id}
+            className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-4 space-y-2.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <IconBadge icon={sub.icon} color={sub.color} size="sm" />
+                <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                  {sub.name}
+                </span>
+              </div>
+              {onDeleteArchive && (
+                <button
+                  type="button"
+                  onClick={() => onDeleteArchive(sub.id, archive.id)}
+                  className="rounded-lg p-1.5 text-zinc-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors shrink-0"
+                  title="Delete archived cycle"
+                  aria-label="Delete archived cycle"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+            <ArchiveRow archive={archive} />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -156,7 +195,7 @@ export function HistoryModal({ subscription, onClose }: HistoryModalProps) {
                 {subscription.name} — History
               </h3>
               <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                {sorted.length} archived {sorted.length === 1 ? 'cycle' : 'cycles'} (rates frozen at rollover)
+                {sorted.length} archived {sorted.length === 1 ? 'cycle' : 'cycles'}
               </p>
             </div>
           </div>

@@ -1,0 +1,17 @@
+{
+  "name": "SubSplit | Shared Subscription Tracker",
+  "short_name": "SubSplit",
+  "description": "Manage shared subscriptions, BDT/USD conversions, bKash/Nagad fees, and WhatsApp reminders offline.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -3,21 +3,13 @@ import { Plus, Trash2, X, Equal } from 'lucide-react';
 import type {
   AccentColor,
   BillingCycle,
-  Currency,
-  FeePreset,
   Member,
-  RoundingStep,
   SplitMethod,
   Subscription,
   SubscriptionIcon,
 } from '../types';
 import { computeNextDateForBillingDay, getTodayIso } from '../utils/dates';
-import {
-  FEE_PRESET_LIST,
-  calculateSubscriptionSummary,
-  formatBdt,
-  formatUsd,
-} from '../utils/math';
+import { calculateSubscriptionSummary, formatBdt } from '../utils/math';
 import { makeId } from '../utils/storage';
 import { COLOR_OPTIONS, ICON_OPTIONS, IconBadge } from './IconBadge';
 
@@ -43,9 +35,9 @@ function createEmptyDraft(todayIso: string): Subscription {
     price: 500,
     splitMethod: 'equal',
     feePreset: 'none',
-    customFeePercent: 1.5,
+    customFeePercent: 0,
     includeSendMoneyFee: false,
-    roundingStep: 5,
+    roundingStep: 1,
     notes: '',
     createdAt: todayIso,
     history: [],
@@ -70,11 +62,27 @@ export function SubscriptionModal({
     if (!open) return;
     setError('');
     if (editing) {
-      setDraft(JSON.parse(JSON.stringify(editing)) as Subscription);
+      const copy = JSON.parse(JSON.stringify(editing)) as Subscription;
+      // Convert legacy USD plans into direct BDT values once on edit
+      if (copy.currency === 'USD') {
+        const rate = usdToBdtRate > 0 ? usdToBdtRate : 1;
+        copy.price = Math.round(copy.price * rate);
+        copy.members = copy.members.map((m) =>
+          m.customAmount !== undefined
+            ? { ...m, customAmount: Math.round(m.customAmount * rate) }
+            : m
+        );
+        copy.currency = 'BDT';
+      }
+      copy.feePreset = 'none';
+      copy.customFeePercent = 0;
+      copy.includeSendMoneyFee = false;
+      copy.roundingStep = 1;
+      setDraft(copy);
     } else {
       setDraft(createEmptyDraft(getTodayIso()));
     }
-  }, [open, editing]);
+  }, [open, editing, usdToBdtRate]);
 
   const previewSummary = useMemo(
     () => calculateSubscriptionSummary(draft, usdToBdtRate),
@@ -123,7 +131,7 @@ export function SubscriptionModal({
   function distributeEvenly() {
     const active = draft.members.filter((m) => !m.isPaused);
     if (active.length === 0) return;
-    const perPerson = Math.round((draft.price / active.length) * 100) / 100;
+    const perPerson = Math.round(draft.price / active.length);
     setDraft((prev) => ({
       ...prev,
       members: prev.members.map((m) =>
@@ -158,6 +166,11 @@ export function SubscriptionModal({
     onSave({
       ...draft,
       name: draft.name.trim(),
+      currency: 'BDT',
+      feePreset: 'none',
+      customFeePercent: 0,
+      includeSendMoneyFee: false,
+      roundingStep: 1,
       members: cleanMembers,
     });
   }
@@ -266,43 +279,20 @@ export function SubscriptionModal({
           </div>
 
           {/* Pricing & Billing */}
-          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-4 space-y-4">
+          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-4 space-y-3">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {/* Currency */}
+              {/* Price (BDT) */}
               <div>
                 <label className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
-                  Currency
-                </label>
-                <div className="grid grid-cols-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-0.5">
-                  {(['BDT', 'USD'] as Currency[]).map((cur) => (
-                    <button
-                      key={cur}
-                      type="button"
-                      onClick={() => updateField('currency', cur)}
-                      className={`rounded-md py-1 text-xs font-medium transition-colors ${
-                        draft.currency === cur
-                          ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950'
-                          : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
-                      }`}
-                    >
-                      {cur === 'BDT' ? '৳ BDT' : '$ USD'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Price */}
-              <div>
-                <label className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
-                  Total Price
+                  Total Price (৳)
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-zinc-400">
-                    {draft.currency === 'USD' ? '$' : '৳'}
+                    ৳
                   </span>
                   <input
                     type="number"
-                    step="0.01"
+                    step="1"
                     min="0"
                     value={draft.price}
                     onChange={(e) => updateField('price', Number(e.target.value))}
@@ -340,9 +330,8 @@ export function SubscriptionModal({
                   className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-900 dark:text-zinc-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                 />
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Next Billing Date */}
               <div>
                 <label className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
                   Next Billing Date
@@ -354,123 +343,34 @@ export function SubscriptionModal({
                   className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                 />
               </div>
-
-              <div className="flex items-end">
-                <div className="w-full rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1.5 flex items-center justify-between text-xs">
-                  <span className="text-zinc-500 dark:text-zinc-400">Converted Total</span>
-                  <span className="font-semibold font-mono-num text-zinc-900 dark:text-zinc-100">
-                    {formatBdt(previewSummary.totalBdt)}
-                    {draft.currency === 'USD' && (
-                      <span className="ml-1 font-normal text-zinc-400">
-                        (@ ৳{usdToBdtRate})
-                      </span>
-                    )}
-                  </span>
-                </div>
-              </div>
             </div>
           </div>
 
-          {/* Fee & Split Math */}
-          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-4 space-y-3.5">
+          {/* Members & Split */}
+          <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-                Split & bKash / Nagad Fee Math
-              </span>
-              <div className="inline-flex rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-0.5">
-                {(['equal', 'custom'] as SplitMethod[]).map((method) => (
-                  <button
-                    key={method}
-                    type="button"
-                    onClick={() => updateField('splitMethod', method)}
-                    className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                      draft.splitMethod === method
-                        ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950'
-                        : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
-                    }`}
-                  >
-                    {method === 'equal' ? 'Equal Split' : 'Custom Share'}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="sm:col-span-2">
-                <label className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
-                  Mobile Banking Fee Add-On
-                </label>
-                <div className="flex items-center gap-2">
-                  <select
-                    value={draft.feePreset}
-                    onChange={(e) => updateField('feePreset', e.target.value as FeePreset)}
-                    className="flex-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                  >
-                    {FEE_PRESET_LIST.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
-                  {draft.feePreset === 'custom' && (
-                    <div className="relative w-20">
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        max="20"
-                        value={draft.customFeePercent}
-                        onChange={(e) => updateField('customFeePercent', Number(e.target.value))}
-                        className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 pl-2 pr-5 py-1.5 text-xs font-medium font-mono-num text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                      />
-                      <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-zinc-400">
-                        %
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
-                  Clean Rounding
-                </label>
-                <div className="grid grid-cols-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-0.5">
-                  {([1, 5, 10] as RoundingStep[]).map((step) => (
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                  Members ({draft.members.length})
+                </span>
+                <div className="inline-flex rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-0.5">
+                  {(['equal', 'custom'] as SplitMethod[]).map((method) => (
                     <button
-                      key={step}
+                      key={method}
                       type="button"
-                      onClick={() => updateField('roundingStep', step)}
-                      className={`rounded-md py-1 text-[11px] font-medium transition-colors tabular-nums ${
-                        draft.roundingStep === step
-                          ? 'bg-emerald-600 text-white'
+                      onClick={() => updateField('splitMethod', method)}
+                      className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                        draft.splitMethod === method
+                          ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950'
                           : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
                       }`}
                     >
-                      ৳{step}
+                      {method === 'equal' ? 'Equal' : 'Custom'}
                     </button>
                   ))}
                 </div>
               </div>
-            </div>
 
-            <label className="inline-flex items-center gap-2 cursor-pointer select-none text-xs text-zinc-700 dark:text-zinc-300">
-              <input
-                type="checkbox"
-                checked={draft.includeSendMoneyFee}
-                onChange={(e) => updateField('includeSendMoneyFee', e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-zinc-300 dark:border-zinc-600 accent-emerald-600"
-              />
-              <span>Add ৳5 send-money charge per non-admin member</span>
-            </label>
-          </div>
-
-          {/* Members */}
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-                Members ({draft.members.length})
-              </span>
               <div className="flex items-center gap-2">
                 {draft.splitMethod === 'custom' && (
                   <button
@@ -503,9 +403,9 @@ export function SubscriptionModal({
                       : 'text-amber-600 dark:text-amber-400'
                   }
                 >
-                  {draft.currency === 'USD' ? formatUsd(customSum) : formatBdt(customSum)}
+                  {formatBdt(customSum)}
                 </strong>{' '}
-                / {draft.currency === 'USD' ? formatUsd(draft.price) : formatBdt(draft.price)}
+                / {formatBdt(draft.price)}
               </div>
             )}
 
@@ -537,11 +437,11 @@ export function SubscriptionModal({
                       {draft.splitMethod === 'custom' ? (
                         <div className="sm:col-span-2 relative">
                           <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-zinc-400">
-                            {draft.currency === 'USD' ? '$' : '৳'}
+                            ৳
                           </span>
                           <input
                             type="number"
-                            step="0.01"
+                            step="1"
                             min="0"
                             placeholder="Share"
                             value={m.customAmount ?? ''}
@@ -560,11 +460,6 @@ export function SubscriptionModal({
                       )}
 
                       <div className="sm:col-span-2 flex items-center justify-end gap-1">
-                        {draft.splitMethod === 'custom' && (
-                          <span className="text-[11px] font-mono-num text-emerald-600 dark:text-emerald-400 mr-1">
-                            {m.isPaused ? '—' : formatBdt(calc?.payableBdt ?? 0)}
-                          </span>
-                        )}
                         <button
                           type="button"
                           onClick={() => removeMember(m.id)}
@@ -590,7 +485,7 @@ export function SubscriptionModal({
                           }
                           className="h-3.5 w-3.5 rounded accent-emerald-600"
                         />
-                        <span>Me (Admin — auto-paid, no fee)</span>
+                        <span>Me (Admin — auto-paid)</span>
                       </label>
 
                       {!m.isAdmin && (

@@ -43,7 +43,7 @@ export function SettingsModal({
     .replaceAll('{subName}', 'YouTube Premium')
     .replaceAll('{date}', '5 Jan')
     .replaceAll('{amount}', '৳180')
-    .replaceAll('{feeNote}', ' (incl. bKash charge)')
+    .replaceAll('{feeNote}', '')
     .replaceAll('{paymentInfo}', settings.defaultPaymentInfo || 'my bKash/Nagad');
 
   function handleTemplateChange(value: string) {
@@ -107,44 +107,18 @@ export function SettingsModal({
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
-          {/* Currency & Payment Info */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">
-                1 USD in BDT
-              </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-zinc-400">
-                  ৳
-                </span>
-                <input
-                  type="number"
-                  step="0.1"
-                  min="1"
-                  value={settings.usdToBdtRate}
-                  onChange={(e) => {
-                    const val = Number(e.target.value);
-                    if (Number.isFinite(val) && val > 0) {
-                      onUpdateSettings({ usdToBdtRate: val });
-                    }
-                  }}
-                  className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 pl-6 pr-3 py-2 text-xs font-medium font-mono-num text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                />
-              </div>
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">
-                Default Payment Number (bKash / Nagad / Bank)
-              </label>
-              <input
-                type="text"
-                placeholder="e.g., bKash/Nagad: 01700-000000 (Personal)"
-                value={settings.defaultPaymentInfo}
-                onChange={(e) => onUpdateSettings({ defaultPaymentInfo: e.target.value })}
-                className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-              />
-            </div>
+          {/* Payment Info */}
+          <div>
+            <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">
+              Default Payment Number (bKash / Nagad / Bank)
+            </label>
+            <input
+              type="text"
+              placeholder="e.g., bKash/Nagad: 01700-000000 (Personal)"
+              value={settings.defaultPaymentInfo}
+              onChange={(e) => onUpdateSettings({ defaultPaymentInfo: e.target.value })}
+              className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+            />
           </div>
 
           {/* Reminder Template */}
@@ -181,7 +155,7 @@ export function SettingsModal({
             <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-zinc-400">
               <span>
                 Variables: <code>{'{name}'}</code> <code>{'{subName}'}</code> <code>{'{date}'}</code>{' '}
-                <code>{'{amount}'}</code> <code>{'{feeNote}'}</code> <code>{'{paymentInfo}'}</code>
+                <code>{'{amount}'}</code> <code>{'{paymentInfo}'}</code>
               </span>
               <button
                 type="button"

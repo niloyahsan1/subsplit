@@ -26,47 +26,20 @@ export const FEE_PRESET_LIST: FeePresetMeta[] = [
 
 export const SEND_MONEY_FEE_BDT = 5;
 
-export function getEffectiveFeePercent(sub: Pick<Subscription, 'feePreset' | 'customFeePercent'>): number {
-  if (sub.feePreset === 'custom') {
-    return Math.max(0, Number.isFinite(sub.customFeePercent) ? sub.customFeePercent : 0);
-  }
-  return FEE_PRESETS[sub.feePreset]?.percent ?? 0;
+export function getEffectiveFeePercent(_sub: Pick<Subscription, 'feePreset' | 'customFeePercent'>): number {
+  return 0;
 }
 
 export function getFeeShortLabel(
-  sub: Pick<Subscription, 'feePreset' | 'customFeePercent' | 'includeSendMoneyFee'>
+  _sub: Pick<Subscription, 'feePreset' | 'customFeePercent' | 'includeSendMoneyFee'>
 ): string {
-  const pct = getEffectiveFeePercent(sub);
-  if (pct <= 0 && !sub.includeSendMoneyFee) return '';
-
-  let base = '';
-  if (sub.feePreset === 'bkash_185') base = 'bKash 1.85%';
-  else if (sub.feePreset === 'bkash_1395') base = 'bKash 1.395%';
-  else if (sub.feePreset === 'nagad_1299') base = 'Nagad 1.299%';
-  else if (pct > 0) base = `${pct}% fee`;
-
-  if (sub.includeSendMoneyFee) {
-    return base ? `${base} + ৳5` : '৳5 send fee';
-  }
-  return base;
+  return '';
 }
 
 export function getFeeNoteText(
-  sub: Pick<Subscription, 'feePreset' | 'customFeePercent' | 'includeSendMoneyFee'>
+  _sub: Pick<Subscription, 'feePreset' | 'customFeePercent' | 'includeSendMoneyFee'>
 ): string {
-  const pct = getEffectiveFeePercent(sub);
-  if (pct <= 0 && !sub.includeSendMoneyFee) return '';
-
-  if (sub.feePreset === 'bkash_185' || sub.feePreset === 'bkash_1395') {
-    return sub.includeSendMoneyFee ? ' (incl. bKash charge & ৳5 send fee)' : ' (incl. bKash charge)';
-  }
-  if (sub.feePreset === 'nagad_1299') {
-    return sub.includeSendMoneyFee ? ' (incl. Nagad charge & ৳5 send fee)' : ' (incl. Nagad charge)';
-  }
-  if (pct > 0) {
-    return sub.includeSendMoneyFee ? ` (incl. ${pct}% & ৳5 fee)` : ` (incl. ${pct}% fee)`;
-  }
-  return ' (incl. ৳5 send fee)';
+  return '';
 }
 
 export function roundToStep(amount: number, step: RoundingStep): number {
@@ -113,6 +86,7 @@ export function calculateSubscriptionSummary(
 ): SubscriptionSummary {
   const safeRate = usdToBdtRate > 0 ? usdToBdtRate : 1;
   const rawPrice = Number.isFinite(sub.price) ? Math.max(0, sub.price) : 0;
+  // Convert legacy USD subscriptions gracefully; new/edited plans are stored in BDT.
   const totalBdt = sub.currency === 'USD' ? rawPrice * safeRate : rawPrice;
   const monthlyTotalBdt = sub.billingCycle === 'yearly' ? totalBdt / 12 : totalBdt;
 
@@ -120,9 +94,6 @@ export function calculateSubscriptionSummary(
   const pausedCount = sub.members.length - activeMembers.length;
   const activeCount = activeMembers.length;
   const equalBaseBdt = activeCount > 0 ? totalBdt / activeCount : 0;
-
-  const feePercent = getEffectiveFeePercent(sub);
-  const sendFee = sub.includeSendMoneyFee ? SEND_MONEY_FEE_BDT : 0;
 
   let myShareBdt = 0;
   let othersTotalBdt = 0;
@@ -146,12 +117,13 @@ export function calculateSubscriptionSummary(
     const baseBdt =
       sub.splitMethod === 'custom'
         ? (sub.currency === 'USD'
-            ? (Math.max(0, member.customAmount ?? 0)) * safeRate
+            ? Math.max(0, member.customAmount ?? 0) * safeRate
             : Math.max(0, member.customAmount ?? 0))
         : equalBaseBdt;
 
+    const payableBdt = Math.round(baseBdt);
+
     if (member.isAdmin) {
-      const payableBdt = Math.round(baseBdt);
       myShareBdt += payableBdt;
       totalCollectibleWithAdminBdt += payableBdt;
       collectedBdt += payableBdt;
@@ -164,10 +136,6 @@ export function calculateSubscriptionSummary(
         effectivePaid: true,
       };
     }
-
-    const withFeeRaw = baseBdt * (1 + feePercent / 100) + sendFee;
-    const payableBdt = roundToStep(withFeeRaw, sub.roundingStep);
-    const feeBdt = Math.max(0, payableBdt - baseBdt);
 
     othersTotalBdt += payableBdt;
     totalCollectibleWithAdminBdt += payableBdt;
@@ -183,7 +151,7 @@ export function calculateSubscriptionSummary(
     return {
       member,
       baseBdt,
-      feeBdt,
+      feeBdt: 0,
       payableBdt,
       effectivePaid: member.paid,
     };
@@ -220,8 +188,8 @@ export function calculateSubscriptionSummary(
     paidCount,
     activeCount,
     pausedCount,
-    feePercent,
-    feeShortLabel: getFeeShortLabel(sub),
+    feePercent: 0,
+    feeShortLabel: '',
     daysLeft,
     allPaid,
     status,

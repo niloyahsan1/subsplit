@@ -1,22 +1,18 @@
 import { useState } from 'react';
 import {
-  CalendarPlus,
   Check,
   CheckCircle2,
   Copy,
-  History,
   MessageCircle,
-  MessageSquareText,
   PauseCircle,
   Pencil,
   PlayCircle,
   RotateCw,
-  Share2,
   Trash2,
 } from 'lucide-react';
 import type { AppSettings, PaymentMethodTag, Subscription } from '../types';
 import { formatShortDate, ordinal } from '../utils/dates';
-import { formatBdt, formatUsd, type SubscriptionSummary } from '../utils/math';
+import { formatBdt, type SubscriptionSummary } from '../utils/math';
 import { buildIndividualReminder, buildWhatsAppUrl } from '../utils/reminders';
 import { IconBadge } from './IconBadge';
 
@@ -33,10 +29,6 @@ interface SubscriptionCardProps {
   onEdit: (sub: Subscription) => void;
   onDelete: (sub: Subscription) => void;
   onRollover: (sub: Subscription, summary: SubscriptionSummary) => void;
-  onOpenBroadcast: (sub: Subscription, summary: SubscriptionSummary) => void;
-  onDownloadIcs: (sub: Subscription, summary: SubscriptionSummary) => void;
-  onOpenHistory: (sub: Subscription) => void;
-  onShareLink: (sub: Subscription, summary: SubscriptionSummary) => void;
   onCopyText: (text: string, label: string) => void;
 }
 
@@ -51,10 +43,6 @@ export function SubscriptionCard({
   onEdit,
   onDelete,
   onRollover,
-  onOpenBroadcast,
-  onDownloadIcs,
-  onOpenHistory,
-  onShareLink,
   onCopyText,
 }: SubscriptionCardProps) {
   const [methodMenuFor, setMethodMenuFor] = useState<string | null>(null);
@@ -67,38 +55,37 @@ export function SubscriptionCard({
   const statusConfig =
     summary.status === 'paid'
       ? {
-        label: 'All Paid',
-        className: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25',
-        bar: 'bg-emerald-500',
-        border: 'border-emerald-500/25 dark:border-emerald-500/25',
-      }
+          label: 'All Paid',
+          className: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25',
+          bar: 'bg-emerald-500',
+          border: 'border-emerald-500/25 dark:border-emerald-500/25',
+        }
       : summary.status === 'overdue'
         ? {
-          label: `${Math.abs(summary.daysLeft)}d overdue`,
-          className: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25',
-          bar: 'bg-rose-500',
-          border: 'border-rose-500/30 dark:border-rose-500/30',
-        }
+            label: `${Math.abs(summary.daysLeft)}d overdue`,
+            className: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25',
+            bar: 'bg-rose-500',
+            border: 'border-rose-500/30 dark:border-rose-500/30',
+          }
         : summary.status === 'due-soon'
           ? {
-            label: summary.daysLeft === 0 ? 'Due today' : `In ${summary.daysLeft}d`,
-            className: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25',
-            bar: 'bg-amber-500',
-            border: 'border-amber-500/30 dark:border-amber-500/30',
-          }
+              label: summary.daysLeft === 0 ? 'Due today' : `In ${summary.daysLeft}d`,
+              className: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25',
+              bar: 'bg-amber-500',
+              border: 'border-amber-500/30 dark:border-amber-500/30',
+            }
           : {
-            label: `In ${summary.daysLeft}d`,
-            className: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700',
-            bar: 'bg-emerald-500/80',
-            border: 'border-zinc-200 dark:border-zinc-800/90',
-          };
+              label: `In ${summary.daysLeft}d`,
+              className: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700',
+              bar: 'bg-emerald-500/80',
+              border: 'border-zinc-200 dark:border-zinc-800/90',
+            };
 
   return (
     <article
       id={`sub-card-${subscription.id}`}
-      className={`flex flex-col h-full rounded-2xl border bg-white dark:bg-zinc-900/75 transition-shadow overflow-hidden scroll-mt-20 ${
-        statusConfig.border
-      } ${highlighted ? 'highlight-pulse' : ''}`}
+      className={`flex flex-col h-full rounded-2xl border bg-white dark:bg-zinc-900/75 transition-shadow overflow-hidden scroll-mt-20 ${statusConfig.border
+        } ${highlighted ? 'highlight-pulse' : ''}`}
     >
       {/* Card Header */}
       <div className="p-3.5 sm:p-4 pb-3">
@@ -123,14 +110,6 @@ export function SubscriptionCard({
                 </span>
                 <span className="text-zinc-300 dark:text-zinc-700">•</span>
                 <span>Renews {formatShortDate(subscription.nextBillingDate)}</span>
-                {summary.feeShortLabel && (
-                  <>
-                    <span className="text-zinc-300 dark:text-zinc-700">•</span>
-                    <span className="text-zinc-600 dark:text-zinc-300 font-medium">
-                      {summary.feeShortLabel}
-                    </span>
-                  </>
-                )}
               </div>
             </div>
           </div>
@@ -140,11 +119,11 @@ export function SubscriptionCard({
               {formatBdt(summary.totalBdt)}
             </div>
             <div className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
-              {subscription.currency === 'USD'
-                ? `${formatUsd(subscription.price)} × ৳${settings.usdToBdtRate}`
-                : subscription.billingCycle === 'yearly'
-                  ? `${formatBdt(summary.monthlyTotalBdt)}/mo`
-                  : `${subscription.splitMethod === 'custom' ? 'Custom split' : 'Equal split'}`}
+              {subscription.billingCycle === 'yearly'
+                ? `${formatBdt(summary.monthlyTotalBdt)}/mo`
+                : subscription.splitMethod === 'custom'
+                  ? 'Custom split'
+                  : 'Equal split'}
             </div>
           </div>
         </div>
@@ -161,7 +140,7 @@ export function SubscriptionCard({
               )}
             </span>
             <span className="text-zinc-500 dark:text-zinc-400 tabular-nums">
-              {formatBdt(summary.collectedBdt)} collected / {formatBdt(summary.totalCollectibleWithAdminBdt)} total
+              {formatBdt(summary.collectedBdt)} / {formatBdt(summary.totalCollectibleWithAdminBdt)}
             </span>
           </div>
           <div className="h-1.5 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
@@ -175,7 +154,7 @@ export function SubscriptionCard({
 
       {/* Member Checklist */}
       <div className="flex-1 border-t border-zinc-100 dark:border-zinc-800/70 divide-y divide-zinc-100 dark:divide-zinc-800/60">
-        {summary.memberCalcs.map(({ member, baseBdt, feeBdt, payableBdt, effectivePaid }) => {
+        {summary.memberCalcs.map(({ member, payableBdt, effectivePaid }) => {
           const isPaused = member.isPaused;
           const isAdmin = member.isAdmin;
           const nudgeMessage =
@@ -187,11 +166,10 @@ export function SubscriptionCard({
           return (
             <div
               key={member.id}
-              className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-3.5 sm:px-4 py-2 transition-colors ${
-                isPaused
-                  ? 'opacity-50 bg-zinc-50/50 dark:bg-zinc-950/30'
-                  : 'hover:bg-zinc-50/70 dark:hover:bg-zinc-800/25'
-              }`}
+              className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-3.5 sm:px-4 py-2 transition-colors ${isPaused
+                ? 'opacity-50 bg-zinc-50/50 dark:bg-zinc-950/30'
+                : 'hover:bg-zinc-50/70 dark:hover:bg-zinc-800/25'
+                }`}
             >
               {/* Left: Toggle + Name + Badges */}
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -214,10 +192,11 @@ export function SubscriptionCard({
                     type="button"
                     onClick={() => onTogglePaid(subscription.id, member.id)}
                     aria-label={effectivePaid ? `Mark ${member.name} unpaid` : `Mark ${member.name} paid`}
-                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-all ${effectivePaid
-                      ? 'bg-emerald-500 border-emerald-500 text-white'
-                      : 'border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-950 hover:border-emerald-500'
-                      }`}
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-all ${
+                      effectivePaid
+                        ? 'bg-emerald-500 border-emerald-500 text-white'
+                        : 'border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-950 hover:border-emerald-500'
+                    }`}
                   >
                     {effectivePaid && <Check className="h-3.5 w-3.5 stroke-[2.5]" />}
                   </button>
@@ -228,12 +207,13 @@ export function SubscriptionCard({
                     type="button"
                     disabled={isAdmin || isPaused}
                     onClick={() => !isAdmin && !isPaused && onTogglePaid(subscription.id, member.id)}
-                    className={`text-sm font-medium truncate text-left ${isAdmin || isPaused
-                      ? 'cursor-default text-zinc-800 dark:text-zinc-200'
-                      : effectivePaid
-                        ? 'text-zinc-500 dark:text-zinc-400'
-                        : 'text-zinc-900 dark:text-zinc-100 hover:text-emerald-600 dark:hover:text-emerald-400'
-                      }`}
+                    className={`text-sm font-medium truncate text-left ${
+                      isAdmin || isPaused
+                        ? 'cursor-default text-zinc-800 dark:text-zinc-200'
+                        : effectivePaid
+                          ? 'text-zinc-500 dark:text-zinc-400'
+                          : 'text-zinc-900 dark:text-zinc-100 hover:text-emerald-600 dark:hover:text-emerald-400'
+                    }`}
                   >
                     {member.name}
                   </button>
@@ -274,10 +254,11 @@ export function SubscriptionCard({
                                 onSetPaymentMethod(subscription.id, member.id, pm);
                                 setMethodMenuFor(null);
                               }}
-                              className={`rounded px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap transition-colors ${member.paymentMethod === pm
-                                ? 'bg-emerald-600 text-white'
-                                : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                                }`}
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap transition-colors ${
+                                member.paymentMethod === pm
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                              }`}
                             >
                               {pm}
                             </button>
@@ -340,25 +321,15 @@ export function SubscriptionCard({
                 )}
 
                 {/* Share Amount */}
-                <div
-                  className="min-w-[60px] text-right"
-                  title={
-                    isPaused
-                      ? 'Excluded from split while paused'
-                      : isAdmin
-                        ? `Admin base share: ${formatBdt(baseBdt)}`
-                        : feeBdt > 0
-                          ? `Base ${formatBdt(baseBdt)} + ~${formatBdt(feeBdt)} fee/rounding`
-                          : `Share: ${formatBdt(payableBdt)}`
-                  }
-                >
+                <div className="min-w-[60px] text-right">
                   <span
-                    className={`text-sm font-semibold font-mono-num ${isPaused
-                      ? 'text-zinc-400 line-through'
-                      : effectivePaid
-                        ? 'text-zinc-600 dark:text-zinc-400'
-                        : 'text-zinc-900 dark:text-zinc-100'
-                      }`}
+                    className={`text-sm font-semibold font-mono-num ${
+                      isPaused
+                        ? 'text-zinc-400 line-through'
+                        : effectivePaid
+                          ? 'text-zinc-600 dark:text-zinc-400'
+                          : 'text-zinc-900 dark:text-zinc-100'
+                    }`}
                   >
                     {isPaused ? '—' : formatBdt(payableBdt)}
                   </span>
@@ -370,71 +341,28 @@ export function SubscriptionCard({
       </div>
 
       {/* Footer Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-950/40 px-3.5 py-2">
-        <div className="flex flex-wrap items-center gap-0.5">
-          <button
-            type="button"
-            onClick={() => onOpenBroadcast(subscription, summary)}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition-colors"
-            title="Generate group status broadcast"
-          >
-            <MessageSquareText className="h-3.5 w-3.5 text-emerald-500" />
-            <span>Broadcast</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onDownloadIcs(subscription, summary)}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition-colors"
-            title="Download recurring calendar alert (2 days before renewal)"
-          >
-            <CalendarPlus className="h-3.5 w-3.5 text-sky-500" />
-            <span>.ics</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenHistory(subscription)}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition-colors"
-            title="View payment history"
-            aria-label="View payment history"
-          >
-            <History className="h-3.5 w-3.5 text-zinc-400" />
-            {subscription.history.length > 0 && (
-              <span className="tabular-nums text-[10px] text-zinc-500 dark:text-zinc-400">
-                {subscription.history.length}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onShareLink(subscription, summary)}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition-colors"
-            title="Copy read-only share link (#view=...)"
-            aria-label="Copy share link"
-          >
-            <Share2 className="h-3.5 w-3.5" />
-          </button>
-
+      <div className="flex items-center justify-between gap-2 border-t border-zinc-100 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-950/40 px-3.5 py-2">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => onEdit(subscription)}
-            className="inline-flex items-center justify-center rounded-lg p-1.5 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition-colors"
             title="Edit subscription"
             aria-label="Edit subscription"
           >
             <Pencil className="h-3.5 w-3.5" />
+            <span>Edit</span>
           </button>
 
           <button
             type="button"
             onClick={() => onDelete(subscription)}
-            className="inline-flex items-center justify-center rounded-lg p-1.5 text-zinc-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
             title="Delete subscription"
             aria-label="Delete subscription"
           >
             <Trash2 className="h-3.5 w-3.5" />
+            <span>Delete</span>
           </button>
         </div>
 

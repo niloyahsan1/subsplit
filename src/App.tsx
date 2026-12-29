@@ -3,9 +3,7 @@ import { History, LayoutGrid, Plus } from 'lucide-react';
 import type { AppSettings, AppState, PaymentMethodTag, Subscription } from './types';
 import { advanceBillingDate, getTodayIso } from './utils/dates';
 import { calculateDashboardStats, type SubscriptionSummary } from './utils/math';
-import { buildGroupBroadcast } from './utils/reminders';
-import { downloadIcsFile } from './utils/ics';
-import { createShareSnapshot, decodeShareHash, encodeShareLink } from './utils/shareLink';
+import { decodeShareHash } from './utils/shareLink';
 import {
   THEME_KEY,
   archiveCurrentCycle,
@@ -13,11 +11,10 @@ import {
   loadState,
   saveState,
 } from './utils/storage';
-import { BroadcastModal } from './components/BroadcastModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { DashboardKpis, UpcomingRenewalsPanel } from './components/DashboardSummary';
 import { Header } from './components/Header';
-import { HistoryModal, HistoryView } from './components/HistoryView';
+import { HistoryView } from './components/HistoryView';
 import { ReadOnlyShareView } from './components/ReadOnlyShareView';
 import { SettingsModal } from './components/SettingsModal';
 import { SubscriptionCard } from './components/SubscriptionCard';
@@ -25,7 +22,6 @@ import { SubscriptionModal } from './components/SubscriptionModal';
 import { Toast, type ToastMessage } from './components/Toast';
 
 type ViewTab = 'subscriptions' | 'history';
-type StatusFilter = 'all' | 'pending' | 'due-soon' | 'paid';
 
 export function App() {
   const [state, setState] = useState<AppState>(() => loadState());
@@ -33,17 +29,11 @@ export function App() {
     typeof window !== 'undefined' ? decodeShareHash(window.location.hash) : null
   );
   const [activeTab, setActiveTab] = useState<ViewTab>('subscriptions');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
   const [subModalOpen, setSubModalOpen] = useState(false);
   const [editingSub, setEditingSub] = useState<Subscription | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [historySubId, setHistorySubId] = useState<string | null>(null);
-  const [broadcastState, setBroadcastState] = useState<{
-    subName: string;
-    message: string;
-  } | null>(null);
   const [confirmState, setConfirmState] = useState<{
     title: string;
     description: string;
@@ -96,7 +86,6 @@ export function App() {
       await navigator.clipboard.writeText(text);
       notify(`${label} copied`, 'success');
     } catch {
-      // Fallback for older/non-HTTPS contexts
       const textarea = document.createElement('textarea');
       textarea.value = text;
       textarea.style.position = 'fixed';
@@ -114,24 +103,9 @@ export function App() {
     [state.subscriptions, state.settings.usdToBdtRate]
   );
 
-  const filteredItems = useMemo(() => {
-    if (statusFilter === 'all') return stats.timeline;
-    if (statusFilter === 'pending') return stats.timeline.filter((i) => i.summary.pendingToCollectBdt > 0);
-    if (statusFilter === 'due-soon')
-      return stats.timeline.filter(
-        (i) => i.summary.status === 'due-soon' || i.summary.status === 'overdue'
-      );
-    return stats.timeline.filter((i) => i.summary.status === 'paid');
-  }, [stats.timeline, statusFilter]);
-
   const totalHistoryCount = useMemo(
     () => state.subscriptions.reduce((acc, s) => acc + s.history.length, 0),
     [state.subscriptions]
-  );
-
-  const historyModalSub = useMemo(
-    () => state.subscriptions.find((s) => s.id === historySubId) ?? null,
-    [state.subscriptions, historySubId]
   );
 
   function updateSettings(patch: Partial<AppSettings>) {
@@ -270,7 +244,6 @@ export function App() {
 
   function handleScrollToSubscription(id: string) {
     setActiveTab('subscriptions');
-    setStatusFilter('all');
     window.setTimeout(() => {
       const el = document.getElementById(`sub-card-${id}`);
       if (el) {
@@ -279,22 +252,6 @@ export function App() {
         window.setTimeout(() => setHighlightedId(null), 2400);
       }
     }, 60);
-  }
-
-  function handleShareLink(sub: Subscription, summary: SubscriptionSummary) {
-    const snapshot = createShareSnapshot(sub, summary, state.settings);
-    const url = encodeShareLink(snapshot);
-    copyToClipboard(url, 'Read-only share link');
-  }
-
-  function handleDownloadIcs(sub: Subscription, summary: SubscriptionSummary) {
-    downloadIcsFile(sub, summary);
-    notify(`Downloaded ${sub.name} calendar alert (.ics)`, 'success');
-  }
-
-  function handleOpenBroadcast(sub: Subscription, summary: SubscriptionSummary) {
-    const message = buildGroupBroadcast(sub, summary, state.settings);
-    setBroadcastState({ subName: sub.name, message });
   }
 
   function handleResetSampleData() {
@@ -332,12 +289,7 @@ export function App() {
   return (
     <div className="min-h-screen flex flex-col bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
       <Header
-        usdToBdtRate={state.settings.usdToBdtRate}
         theme={state.settings.theme}
-        onUpdateUsdRate={(rate) => {
-          updateSettings({ usdToBdtRate: rate });
-          notify(`Exchange rate updated to $1 = ৳${rate}`, 'info');
-        }}
         onToggleTheme={() =>
           updateSettings({ theme: state.settings.theme === 'dark' ? 'light' : 'dark' })
         }
@@ -353,65 +305,35 @@ export function App() {
 
         {/* Side-by-side main workspace */}
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          {/* Primary area: Tabs, filters & subscription grid */}
+          {/* Primary area: Tabs & subscription grid */}
           <div className="xl:col-span-9 space-y-3.5 order-2 xl:order-1 min-w-0">
-            {/* Tabs + Status Filters */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="inline-flex rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('subscriptions')}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                    activeTab === 'subscriptions'
-                      ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950'
-                      : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
-                  }`}
-                >
-                  <LayoutGrid className="h-3.5 w-3.5" />
-                  Subscriptions ({state.subscriptions.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('history')}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                    activeTab === 'history'
-                      ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950'
-                      : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
-                  }`}
-                >
-                  <History className="h-3.5 w-3.5" />
-                  History ({totalHistoryCount})
-                </button>
-              </div>
-
-              {activeTab === 'subscriptions' && state.subscriptions.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(
-                    [
-                      { id: 'all', label: 'All' },
-                      { id: 'pending', label: 'Pending' },
-                      { id: 'due-soon', label: 'Due Soon' },
-                      { id: 'paid', label: 'Settled' },
-                    ] as { id: StatusFilter; label: string }[]
-                  ).map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => setStatusFilter(f.id)}
-                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                        statusFilter === f.id
-                          ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
-                          : 'border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
-                      }`}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-              )}
+            <div className="inline-flex rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1">
+              <button
+                type="button"
+                onClick={() => setActiveTab('subscriptions')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                  activeTab === 'subscriptions'
+                    ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                Subscriptions ({state.subscriptions.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('history')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                  activeTab === 'history'
+                    ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+                }`}
+              >
+                <History className="h-3.5 w-3.5" />
+                History ({totalHistoryCount})
+              </button>
             </div>
 
-            {/* Main Content Area */}
             {activeTab === 'subscriptions' ? (
               state.subscriptions.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800 p-12 text-center">
@@ -433,22 +355,9 @@ export function App() {
                     Add Subscription
                   </button>
                 </div>
-              ) : filteredItems.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800 p-10 text-center">
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    No subscriptions match the selected filter.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setStatusFilter('all')}
-                    className="mt-2 text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
-                  >
-                    Show all subscriptions
-                  </button>
-                </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
-                  {filteredItems.map(({ subscription, summary }) => (
+                  {stats.timeline.map(({ subscription, summary }) => (
                     <SubscriptionCard
                       key={subscription.id}
                       subscription={subscription}
@@ -464,10 +373,6 @@ export function App() {
                       }}
                       onDelete={handleDeleteSubscription}
                       onRollover={handleRollover}
-                      onOpenBroadcast={handleOpenBroadcast}
-                      onDownloadIcs={handleDownloadIcs}
-                      onOpenHistory={(sub) => setHistorySubId(sub.id)}
-                      onShareLink={handleShareLink}
                       onCopyText={(text, label) => copyToClipboard(text, label)}
                     />
                   ))}
@@ -512,22 +417,6 @@ export function App() {
         onResetSampleData={handleResetSampleData}
         onNotify={notify}
         onClose={() => setSettingsOpen(false)}
-      />
-
-      <BroadcastModal
-        open={Boolean(broadcastState)}
-        subName={broadcastState?.subName ?? ''}
-        initialMessage={broadcastState?.message ?? ''}
-        onCopy={(text) => {
-          copyToClipboard(text, 'Group summary');
-          setBroadcastState(null);
-        }}
-        onClose={() => setBroadcastState(null)}
-      />
-
-      <HistoryModal
-        subscription={historyModalSub}
-        onClose={() => setHistorySubId(null)}
       />
 
       <ConfirmDialog

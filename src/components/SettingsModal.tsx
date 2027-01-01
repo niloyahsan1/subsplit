@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Download, RotateCcw, Upload, X } from 'lucide-react';
+import { Download, Loader2, RotateCcw, Upload, X } from 'lucide-react';
 import type { AppSettings, AppState, ReminderTone } from '../types';
 import { DEFAULT_TEMPLATES } from '../utils/reminders';
 import { exportStateJson, parseImportedJson } from '../utils/storage';
@@ -8,7 +8,7 @@ interface SettingsModalProps {
   open: boolean;
   state: AppState;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
-  onImportState: (next: AppState) => void;
+  onImportState: (next: AppState) => Promise<void>;
   onResetSampleData: () => void;
   onNotify: (text: string, tone?: 'success' | 'info' | 'error') => void;
   onClose: () => void;
@@ -31,6 +31,7 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [importError, setImportError] = useState('');
+  const [importing, setImporting] = useState(false);
 
   if (!open) return null;
 
@@ -64,6 +65,7 @@ export function SettingsModal({
     setImportError('');
     const file = e.target.files?.[0];
     if (!file) return;
+    setImporting(true);
     try {
       const text = await file.text();
       const result = parseImportedJson(text);
@@ -71,12 +73,17 @@ export function SettingsModal({
         setImportError(result.error);
         return;
       }
-      onImportState(result.state);
+      await onImportState(result.state);
       onNotify(`Imported ${result.state.subscriptions.length} subscriptions`, 'success');
       onClose();
-    } catch {
-      setImportError('Failed to read backup file.');
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message.trim()
+          ? err.message
+          : 'Failed to import backup to Cloud Firestore. Please try again.';
+      setImportError(msg);
     } finally {
+      setImporting(false);
       if (fileRef.current) fileRef.current.value = '';
     }
   }
@@ -180,10 +187,10 @@ export function SettingsModal({
           <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-4 space-y-3">
             <div>
               <h3 className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-                Data Portability (Zero-Backend Storage)
+                Data Portability & Backup
               </h3>
               <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                Everything lives in your browser&apos;s <code>localStorage</code>. Export a JSON backup anytime to move devices or protect against cleared storage.
+                Your data syncs automatically across devices via Cloud Firestore. Keep a JSON export as an offline backup or import a previous backup anytime.
               </p>
             </div>
 
@@ -209,10 +216,15 @@ export function SettingsModal({
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                disabled={importing}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-60 transition-colors"
               >
-                <Upload className="h-3.5 w-3.5" />
-                Import JSON Backup
+                {importing ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Upload className="h-3.5 w-3.5" />
+                )}
+                {importing ? 'Importing…' : 'Import JSON Backup'}
               </button>
               <input
                 ref={fileRef}

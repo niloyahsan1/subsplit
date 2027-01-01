@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Trash2, X, Equal } from 'lucide-react';
+import { Equal, Loader2, Plus, Trash2, X } from 'lucide-react';
 import type {
   AccentColor,
   BillingCycle,
@@ -17,7 +17,7 @@ interface SubscriptionModalProps {
   open: boolean;
   editing: Subscription | null;
   usdToBdtRate: number;
-  onSave: (sub: Subscription) => void;
+  onSave: (sub: Subscription) => Promise<void> | void;
   onClose: () => void;
 }
 
@@ -57,10 +57,12 @@ export function SubscriptionModal({
 }: SubscriptionModalProps) {
   const [draft, setDraft] = useState<Subscription>(() => createEmptyDraft(getTodayIso()));
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setError('');
+    setSaving(false);
     if (editing) {
       const copy = JSON.parse(JSON.stringify(editing)) as Subscription;
       // Convert legacy USD plans into direct BDT values once on edit
@@ -140,8 +142,10 @@ export function SubscriptionModal({
     }));
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
+    setError('');
     if (!draft.name.trim()) {
       setError('Please enter a subscription name.');
       return;
@@ -163,16 +167,27 @@ export function SubscriptionModal({
       return;
     }
 
-    onSave({
-      ...draft,
-      name: draft.name.trim(),
-      currency: 'BDT',
-      feePreset: 'none',
-      customFeePercent: 0,
-      includeSendMoneyFee: false,
-      roundingStep: 1,
-      members: cleanMembers,
-    });
+    setSaving(true);
+    try {
+      await onSave({
+        ...draft,
+        name: draft.name.trim(),
+        currency: 'BDT',
+        feePreset: 'none',
+        customFeePercent: 0,
+        includeSendMoneyFee: false,
+        roundingStep: 1,
+        members: cleanMembers,
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message.trim()
+          ? err.message
+          : 'Could not save subscription. Your changes are still here—please try again.';
+      setError(msg);
+    } finally {
+      setSaving(false);
+    }
   }
 
   const customSum = draft.members
@@ -511,15 +526,18 @@ export function SubscriptionModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-zinc-200 dark:border-zinc-700 px-4 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              disabled={saving}
+              className="rounded-xl border border-zinc-200 dark:border-zinc-700 px-4 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-semibold text-white transition-colors"
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 disabled:cursor-not-allowed px-4 py-2 text-xs font-semibold text-white transition-colors"
             >
-              {editing ? 'Save Changes' : 'Create Subscription'}
+              {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {saving ? 'Saving…' : editing ? 'Save Changes' : 'Create Subscription'}
             </button>
           </div>
         </form>

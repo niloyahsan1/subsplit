@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LogOut, Moon, Plus, Settings, Sun } from 'lucide-react';
 
 interface HeaderUser {
@@ -36,54 +36,53 @@ export function Header({
   onSignOut,
 }: HeaderProps) {
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    function handleMouseDown(event: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    }
+
+    document.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [menuOpen]);
 
   return (
     <header className="sticky top-0 z-30 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/85 dark:bg-zinc-950/85 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
         {/* Brand */}
         <div className="flex items-center gap-2.5 min-w-0">
           <img
             src="/icon.svg"
             alt="SubSplit"
-            className="h-7 w-7 rounded-lg shrink-0"
+            className="h-9 w-9 rounded-xl shrink-0"
           />
-          <div className="flex items-baseline gap-2 min-w-0">
-            <span className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-              SubSplit
-            </span>
-            <span className="hidden md:inline text-xs text-zinc-400 dark:text-zinc-500">
-              Shared subscriptions
-            </span>
-          </div>
+          <span className="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-100 truncate">
+            SubSplit
+          </span>
         </div>
 
         {/* Actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-          {user && (
-            <div className="flex items-center gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 pl-1.5 pr-1.5 sm:pr-2.5 py-1 max-w-[200px]">
-              {user.photoURL && !avatarFailed ? (
-                <img
-                  src={user.photoURL}
-                  alt={user.displayName || user.email || 'Account avatar'}
-                  referrerPolicy="no-referrer"
-                  onError={() => setAvatarFailed(true)}
-                  className="h-6 w-6 rounded-full object-cover shrink-0"
-                />
-              ) : (
-                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600/15 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 shrink-0">
-                  {getInitials(user)}
-                </span>
-              )}
-              <span className="hidden sm:inline truncate text-xs font-medium text-zinc-700 dark:text-zinc-200">
-                {user.displayName || user.email}
-              </span>
-            </div>
-          )}
-
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onToggleTheme}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors"
             title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             aria-label="Toggle theme"
           >
@@ -93,35 +92,82 @@ export function Header({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors"
             title="Settings & Backup"
             aria-label="Settings"
           >
             <Settings className="h-4 w-4" />
           </button>
 
-          {user && (
-            <button
-              type="button"
-              onClick={onSignOut}
-              disabled={signingOut}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 sm:px-2.5 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-300 dark:hover:border-rose-500/40 disabled:opacity-60 transition-colors"
-              title="Sign Out"
-              aria-label="Sign out"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{signingOut ? 'Signing out…' : 'Sign Out'}</span>
-            </button>
-          )}
-
           <button
             type="button"
             onClick={onNewSubscription}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-2.5 sm:px-3 text-xs font-medium text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-white transition-colors"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 text-sm font-semibold text-white transition-colors"
           >
-            <Plus className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">New Plan</span>
+            <Plus className="h-4 w-4 stroke-[2.5]" />
+            <span>Add</span>
           </button>
+
+          {user && (
+            <div className="relative" ref={menuRef}>
+              <button
+                type="button"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors"
+                title={user.displayName || user.email || 'Account'}
+                aria-label="Account menu"
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
+              >
+                {user.photoURL && !avatarFailed ? (
+                  <img
+                    src={user.photoURL}
+                    alt={user.displayName || user.email || 'Account avatar'}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarFailed(true)}
+                    className="h-full w-full rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="inline-flex h-full w-full items-center justify-center rounded-full bg-emerald-600/15 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    {getInitials(user)}
+                  </span>
+                )}
+              </button>
+
+              {menuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-56 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1.5 shadow-lg shadow-black/10 dark:shadow-black/40"
+                >
+                  <div className="px-2.5 py-2 border-b border-zinc-100 dark:border-zinc-800">
+                    {user.displayName && (
+                      <p className="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                        {user.displayName}
+                      </p>
+                    )}
+                    {user.email && (
+                      <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                        {user.email}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onSignOut();
+                    }}
+                    disabled={signingOut}
+                    className="mt-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 disabled:opacity-60 transition-colors"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </header>

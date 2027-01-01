@@ -603,11 +603,11 @@ export function App() {
               <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-500" />
               <span>Syncing your subscriptions…</span>
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              {Array.from({ length: 4 }).map((_, idx) => (
+            <div className="grid grid-cols-2 gap-3">
+              {Array.from({ length: 2 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="h-20 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 animate-pulse"
+                  className="h-24 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 animate-pulse"
                 />
               ))}
             </div>

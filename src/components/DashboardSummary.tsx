@@ -1,4 +1,4 @@
-import { CalendarClock, CheckCircle2, Wallet, AlertCircle, ArrowDownRight } from 'lucide-react';
+import { CalendarClock, CheckCircle2, AlertCircle, ArrowDownRight } from 'lucide-react';
 import { formatShortDate } from '../utils/dates';
 import { formatBdt, type DashboardStats, type SubscriptionStatus } from '../utils/math';
 import { IconBadge } from './IconBadge';
@@ -40,59 +40,41 @@ export function DashboardKpis({ stats }: DashboardKpisProps) {
   const nextRenewal = stats.timeline[0];
 
   return (
-    <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
-      {/* Monthly Burn */}
-      <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/70 p-3.5">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-            Total Monthly Burn
-          </span>
-          <Wallet className="h-4 w-4 text-zinc-400 dark:text-zinc-500" />
-        </div>
-        <div className="mt-1.5 flex items-baseline gap-1.5">
-          <span className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 font-mono-num">
-            {formatBdt(stats.totalMonthlyBurn)}
-          </span>
-          <span className="text-xs text-zinc-400 dark:text-zinc-500">/mo</span>
-        </div>
-        <div className="mt-2 flex items-center gap-3 text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
-          <span>
-            Mine: <strong className="font-medium text-zinc-800 dark:text-zinc-200">{formatBdt(stats.myMonthlyShare)}</strong>
-          </span>
-          <span className="h-3 w-px bg-zinc-200 dark:bg-zinc-800" />
-          <span>
-            Others: <strong className="font-medium text-zinc-800 dark:text-zinc-200">{formatBdt(stats.othersMonthlyCollect)}</strong>
-          </span>
-        </div>
-      </div>
-
+    <section className="grid grid-cols-2 gap-3">
       {/* Pending This Cycle */}
       <div
-        className={`rounded-2xl border p-3.5 ${stats.pendingThisCycle === 0
+        className={`min-w-0 rounded-2xl border p-3.5 ${stats.pendingThisCycle === 0
           ? 'border-emerald-500/25 bg-emerald-500/[0.04] dark:bg-emerald-500/[0.05]'
           : stats.overdueCount > 0
             ? 'border-rose-500/25 bg-rose-500/[0.04] dark:bg-rose-500/[0.05]'
             : 'border-amber-500/25 bg-amber-500/[0.04] dark:bg-amber-500/[0.05]'
           }`}
       >
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+        <div className="flex items-start justify-between gap-2">
+          <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 leading-tight">
             Pending This Cycle
           </span>
-          {stats.pendingThisCycle === 0 ? (
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-          ) : (
-            <AlertCircle
-              className={`h-4 w-4 ${stats.overdueCount > 0 ? 'text-rose-500' : 'text-amber-500'}`}
-            />
-          )}
+          <span
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${stats.pendingThisCycle === 0
+              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+              : stats.overdueCount > 0
+                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+              }`}
+          >
+            {stats.pendingThisCycle === 0 ? (
+              <CheckCircle2 className="h-4 w-4" />
+            ) : (
+              <AlertCircle className="h-4 w-4" />
+            )}
+          </span>
         </div>
-        <div className="mt-1.5 flex items-baseline gap-2">
-          <span className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 font-mono-num">
+        <div className="mt-2 flex items-baseline gap-2">
+          <span className="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 font-mono-num">
             {formatBdt(stats.pendingThisCycle)}
           </span>
         </div>
-        <p className="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+        <p className="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug">
           {stats.pendingThisCycle === 0 ? (
             <span className="text-emerald-600 dark:text-emerald-400 font-medium">
               All members settled up
@@ -107,21 +89,23 @@ export function DashboardKpis({ stats }: DashboardKpisProps) {
       </div>
 
       {/* Next Renewal */}
-      <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/70 p-3.5">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+      <div className="min-w-0 rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/70 p-3.5">
+        <div className="flex items-start justify-between gap-2">
+          <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 leading-tight">
             Next Renewal
           </span>
-          <CalendarClock className="h-4 w-4 text-zinc-400 dark:text-zinc-500" />
+          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
+            <CalendarClock className="h-4 w-4" />
+          </span>
         </div>
         {nextRenewal ? (
           <>
-            <div className="mt-1.5 flex items-baseline justify-between gap-2">
-              <span className="text-lg font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 truncate">
+            <div className="mt-2 flex items-baseline justify-between gap-1.5 min-w-0">
+              <span className="text-base sm:text-lg font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 truncate">
                 {nextRenewal.subscription.name}
               </span>
               <span
-                className={`shrink-0 text-xs font-medium tabular-nums ${nextRenewal.summary.daysLeft < 0
+                className={`shrink-0 text-[11px] sm:text-xs font-medium tabular-nums ${nextRenewal.summary.daysLeft < 0
                   ? 'text-rose-500'
                   : nextRenewal.summary.daysLeft <= 5
                     ? 'text-amber-500'
@@ -135,9 +119,9 @@ export function DashboardKpis({ stats }: DashboardKpisProps) {
                     : `in ${nextRenewal.summary.daysLeft}d`}
               </span>
             </div>
-            <div className="mt-2 flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
               <span>{formatShortDate(nextRenewal.subscription.nextBillingDate)}</span>
-              <span className="h-3 w-px bg-zinc-200 dark:bg-zinc-800" />
+              <span className="hidden sm:inline h-3 w-px bg-zinc-200 dark:bg-zinc-800" />
               <span>
                 {stats.dueSoonCount > 0 ? `${stats.dueSoonCount} due soon` : `${stats.settledCount} settled`}
                 {stats.overdueCount > 0 ? ` • ${stats.overdueCount} overdue` : ''}

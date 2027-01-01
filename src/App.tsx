@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { AlertCircle, History, LayoutGrid, Loader2, Plus, RefreshCw, X } from 'lucide-react';
 import {
-  auth,
-  googleProvider,
-  isFirebaseConfigured,
-  missingFirebaseEnvVars,
-} from './firebase';
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut,
+  type User,
+} from 'firebase/auth';
+import { AlertCircle, History, LayoutGrid, Loader2, Plus, RefreshCw, X } from 'lucide-react';
+import { auth, isFirebaseConfigured, missingFirebaseEnvVars } from './firebase';
 import type { AppSettings, AppState, PaymentMethodTag, Subscription } from './types';
 import { advanceBillingDate, getTodayIso } from './utils/dates';
 import {
@@ -28,7 +30,7 @@ import {
   createDefaultSettings,
   createSeedState,
 } from './utils/storage';
-import { AuthGate } from './components/AuthGate';
+import { AuthGate, type AuthMode } from './components/AuthGate';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { DashboardKpis } from './components/DashboardSummary';
 import { Header } from './components/Header';
@@ -225,19 +227,45 @@ export function App() {
     [subscriptions]
   );
 
-  async function handleSignIn() {
-    if (!auth || !googleProvider) {
+  async function handleEmailAuth(mode: AuthMode, email: string, password: string) {
+    if (!auth) {
       setAuthError('Firebase is not configured yet.');
       return;
     }
     setSigningIn(true);
     setAuthError('');
     try {
-      await signInWithPopup(auth, googleProvider);
+      if (mode === 'signup') {
+        await createUserWithEmailAndPassword(auth, email, password);
+      } else {
+        await signInWithEmailAndPassword(auth, email, password);
+      }
     } catch (err) {
-      setAuthError(formatFirebaseError(err, 'Google sign-in failed. Please try again.'));
+      setAuthError(
+        formatFirebaseError(
+          err,
+          mode === 'signup'
+            ? 'Could not create account. Please try again.'
+            : 'Could not sign in. Please check your email and password.'
+        )
+      );
     } finally {
       setSigningIn(false);
+    }
+  }
+
+  async function handleResetPassword(email: string): Promise<boolean> {
+    if (!auth) {
+      setAuthError('Firebase is not configured yet.');
+      return false;
+    }
+    setAuthError('');
+    try {
+      await sendPasswordResetEmail(auth, email);
+      return true;
+    } catch (err) {
+      setAuthError(formatFirebaseError(err, 'Could not send password reset email.'));
+      return false;
     }
   }
 
@@ -538,9 +566,11 @@ export function App() {
         }
         isConfigured={isFirebaseConfigured}
         missingEnvVars={missingFirebaseEnvVars}
-        signingIn={signingIn}
+        submitting={signingIn}
         error={authError}
-        onSignIn={() => void handleSignIn()}
+        onClearError={() => setAuthError('')}
+        onSubmit={handleEmailAuth}
+        onResetPassword={handleResetPassword}
       />
     );
   }

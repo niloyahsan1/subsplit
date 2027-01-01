@@ -199,16 +199,22 @@ export function formatFirebaseError(error: unknown, fallback: string): string {
       : '';
 
   switch (code) {
-    case 'auth/popup-closed-by-user':
-      return 'Sign-in popup was closed before completing.';
-    case 'auth/cancelled-popup-request':
-      return 'Sign-in popup was cancelled.';
-    case 'auth/popup-blocked':
-      return 'Pop-up was blocked by your browser. Please allow pop-ups and try again.';
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Invalid email or password.';
+    case 'auth/invalid-email':
+      return 'Please enter a valid email address.';
+    case 'auth/email-already-in-use':
+      return 'An account with this email already exists. Try signing in instead.';
+    case 'auth/weak-password':
+      return 'Password must be at least 6 characters.';
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Please wait a moment and try again.';
+    case 'auth/operation-not-allowed':
+      return 'Email/Password sign-in is not enabled in Firebase Authentication.';
     case 'auth/network-request-failed':
       return 'Network error. Please check your internet connection and try again.';
-    case 'auth/unauthorized-domain':
-      return 'This domain is not authorized in Firebase Authentication settings.';
     case 'permission-denied':
     case 'firestore/permission-denied':
       return 'Permission denied by Firestore rules. Verify your account rules for users/{uid}.';

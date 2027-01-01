@@ -48,8 +48,11 @@ describe('firestore helpers', () => {
   });
 
   it('formats common Firebase error codes into friendly messages', () => {
-    expect(formatFirebaseError({ code: 'auth/popup-closed-by-user' }, 'fallback')).toContain(
-      'popup was closed'
+    expect(formatFirebaseError({ code: 'auth/invalid-credential' }, 'fallback')).toBe(
+      'Invalid email or password.'
+    );
+    expect(formatFirebaseError({ code: 'auth/weak-password' }, 'fallback')).toContain(
+      'at least 6 characters'
     );
     expect(formatFirebaseError({ code: 'auth/network-request-failed' }, 'fallback')).toContain(
       'Network error'

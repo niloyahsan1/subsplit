@@ -1,5 +1,5 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
 const requiredEnvVars = [
@@ -13,25 +13,25 @@ const requiredEnvVars = [
 
 const env = import.meta.env;
 
-export const missingFirebaseEnvVars = requiredEnvVars.filter((key) => {
+function readEnv(key) {
   const value = env[key];
-  return typeof value !== 'string' || value.trim().length === 0;
-});
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+export const missingFirebaseEnvVars = requiredEnvVars.filter((key) => readEnv(key).length === 0);
 
 export const isFirebaseConfigured = missingFirebaseEnvVars.length === 0;
 
-const measurementId = env.VITE_FIREBASE_MEASUREMENT_ID;
+const measurementId = readEnv('VITE_FIREBASE_MEASUREMENT_ID');
 
 const firebaseConfig = {
-  apiKey: env.VITE_FIREBASE_API_KEY,
-  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: env.VITE_FIREBASE_APP_ID,
-  ...(typeof measurementId === 'string' && measurementId.trim().length > 0
-    ? { measurementId: measurementId.trim() }
-    : {}),
+  apiKey: readEnv('VITE_FIREBASE_API_KEY'),
+  authDomain: readEnv('VITE_FIREBASE_AUTH_DOMAIN'),
+  projectId: readEnv('VITE_FIREBASE_PROJECT_ID'),
+  storageBucket: readEnv('VITE_FIREBASE_STORAGE_BUCKET'),
+  messagingSenderId: readEnv('VITE_FIREBASE_MESSAGING_SENDER_ID'),
+  appId: readEnv('VITE_FIREBASE_APP_ID'),
+  ...(measurementId.length > 0 ? { measurementId } : {}),
 };
 
 export const app = isFirebaseConfigured
@@ -42,8 +42,3 @@ export const app = isFirebaseConfigured
 
 export const auth = app ? getAuth(app) : null;
 export const db = app ? getFirestore(app) : null;
-export const googleProvider = app ? new GoogleAuthProvider() : null;
-
-if (googleProvider) {
-  googleProvider.setCustomParameters({ prompt: 'select_account' });
-}

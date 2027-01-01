@@ -1,4 +1,4 @@
-import type { AppState, CycleArchive, Subscription } from '../types';
+import type { AppSettings, AppState, CycleArchive, Subscription } from '../types';
 import { addDaysIso, getTodayIso, parseIsoDate } from './dates';
 import { calculateSubscriptionSummary } from './math';
 import { DEFAULT_TEMPLATES } from './reminders';
@@ -6,6 +6,34 @@ import { DEFAULT_TEMPLATES } from './reminders';
 export const STORAGE_KEY = 'subsplit_state_v1';
 export const THEME_KEY = 'subsplit_theme';
 export const HISTORY_START_DATE = '2027-01-01';
+
+export function createDefaultSettings(): AppSettings {
+  let theme: 'dark' | 'light' = 'dark';
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage.getItem(THEME_KEY) === 'light') {
+      theme = 'light';
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return {
+    usdToBdtRate: 122,
+    defaultPaymentInfo: 'bKash/Nagad: 01700-000000 (Personal)',
+    reminderTone: 'friendly',
+    customTemplates: { ...DEFAULT_TEMPLATES },
+    theme,
+  };
+}
+
+export function clearLegacyLocalCache(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export function pruneHistoryBefore(
   subscriptions: Subscription[],
@@ -202,10 +230,7 @@ export function createSeedState(todayIso: string = getTodayIso()): AppState {
   return {
     version: 1,
     settings: {
-      usdToBdtRate: 122,
-      defaultPaymentInfo: 'bKash/Nagad: 01700-000000 (Personal)',
-      reminderTone: 'friendly',
-      customTemplates: { ...DEFAULT_TEMPLATES },
+      ...createDefaultSettings(),
       theme: 'dark',
     },
     subscriptions,
@@ -240,45 +265,6 @@ export function archiveCurrentCycle(
   };
 }
 
-export function loadState(): AppState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createSeedState();
-    const parsed = JSON.parse(raw) as AppState;
-    if (
-      !parsed ||
-      parsed.version !== 1 ||
-      !parsed.settings ||
-      !Array.isArray(parsed.subscriptions)
-    ) {
-      return createSeedState();
-    }
-    return {
-      version: 1,
-      settings: {
-        ...createSeedState().settings,
-        ...parsed.settings,
-        customTemplates: {
-          ...DEFAULT_TEMPLATES,
-          ...(parsed.settings.customTemplates ?? {}),
-        },
-      },
-      subscriptions: pruneHistoryBefore(parsed.subscriptions, HISTORY_START_DATE),
-    };
-  } catch {
-    return createSeedState();
-  }
-}
-
-export function saveState(state: AppState): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    localStorage.setItem(THEME_KEY, state.settings.theme);
-  } catch {
-    // Ignore storage quota errors silently
-  }
-}
-
 export function exportStateJson(state: AppState): void {
   const json = JSON.stringify(state, null, 2);
   const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
@@ -303,7 +289,7 @@ export function parseImportedJson(
     if (!Array.isArray(parsed.subscriptions)) {
       return { ok: false, error: 'Missing subscriptions array in backup file.' };
     }
-    const defaults = createSeedState().settings;
+    const defaults = createDefaultSettings();
     const settings = {
       ...defaults,
       ...(parsed.settings ?? {}),
